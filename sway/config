@@ -13,6 +13,10 @@ exec systemctl --user import-environment
 # xdg-desktop-portal-wlr
 exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP=sway
 
+# Hex dictation: sway does not process XDG autostart entries, so start the
+# listener explicitly on login. `hex start` is a no-op when Hex is already up.
+exec /home/ia/.local/bin/hex start
+
 # polkit authentication agent (needed by pkexec / system installers)
 exec lxpolkit
 
@@ -291,15 +295,16 @@ client.placeholder      #666666 #000000 #666666 #000000 #666666
 
 
 # Hex dictation (no shortcuts portal on sway -> bind commands directly)
-# Hold Super+Shift+D: starts on key press, stops and transcribes on release
-bindsym $mod+Shift+d exec hex dictation start
-bindsym --release $mod+Shift+d exec hex dictation stop
+# Hex binary must be absolute: sway's PATH has no ~/.local/bin.
+# Hold Super+Shift+D: starts on key press, stops and types transcript on release
+bindsym $mod+Shift+d exec /home/ia/.local/bin/hex dictation start
+bindsym --release $mod+Shift+d exec /home/ia/.config/dot/sway/bin/hex-stop.sh
 # Toggle: Super+Ctrl+D starts, pressing again stops and transcribes
-bindsym $mod+Ctrl+d exec hex dictation toggle
-# Cancel and discard the current recording: Super+Ctrl+X
-bindsym $mod+Ctrl+x exec hex dictation cancel
-# Re-paste the most recent dictation: Super+Ctrl+V
-bindsym $mod+Ctrl+v exec hex paste-last
+bindsym $mod+Ctrl+d exec /home/ia/.local/bin/hex dictation toggle
+# Cancel and discard the current recording: Super+Shift+X
+bindsym $mod+Shift+x exec /home/ia/.local/bin/hex dictation cancel
+# Re-paste the most recent dictation: Super+Shift+V
+bindsym $mod+Shift+v exec /home/ia/.config/dot/sway/bin/hex-repaste.sh
 
 # Notification Daemon
 exec swaync
