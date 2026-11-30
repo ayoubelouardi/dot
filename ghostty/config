@@ -2,3 +2,11 @@ font-size = 11
 theme = Builtin Tango Dark
 adjust-cell-width = -15%
 
+# Hex dictation shortcuts. These inject the command into the active shell, so
+# they work locally and over SSH on any host that has hex on its PATH.
+# Uses Ctrl+Alt (free in sway, which grabs Super-based keys globally).
+keybind = ctrl+alt+d=text:hex dictation toggle\r
+keybind = ctrl+alt+r=text:hex dictation start\r
+keybind = ctrl+alt+t=text:hex dictation stop --print\r
+keybind = ctrl+alt+p=text:hex paste-last\r
+
