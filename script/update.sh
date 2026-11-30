@@ -55,19 +55,40 @@ else
     log "Snap not installed, skipping..."
 fi
 
-# Source nvm to make npm available
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ -f "$SCRIPT_DIR/nvm.sh" ]; then
-    [ -n "${SUDO_USER:-}" ] && HOME="$(eval echo ~$SUDO_USER)"
-    # shellcheck source=/dev/null
-    . "$SCRIPT_DIR/nvm.sh"
-fi
-
-# Check if npm is installed before updating
-if command -v npm >/dev/null 2>&1; then
-    step "Updating NPM packages" npm update -g
+# Update global NPM packages.
+#
+# IMPORTANT: npm must run as the human user, never as root. Running it under
+# sudo writes root-owned files into ~/.npm (cache) and the nvm prefix, which
+# then breaks every later `npm` command for that user with EACCES.
+if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+    NPM_USER="$SUDO_USER"
 else
-    log "NPM not installed, skipping..."
+    NPM_USER="$(id -un)"
+fi
+NPM_HOME="$(getent passwd "$NPM_USER" | cut -d: -f6)"
+
+update_npm_globals() {
+    sudo -u "$NPM_USER" -H bash -c '
+        export NVM_DIR="$HOME/.nvm"
+        if [ -s "$NVM_DIR/nvm.sh" ]; then
+            . "$NVM_DIR/nvm.sh" >/dev/null 2>&1
+        fi
+        if ! command -v npm >/dev/null 2>&1; then
+            echo "npm not found for $USER" >&2
+            exit 1
+        fi
+        npm update -g
+    '
+}
+
+if ! getent passwd "$NPM_USER" >/dev/null 2>&1; then
+    log "NPM user '$NPM_USER' not found, skipping NPM update..."
+elif [ -n "$(find "$NPM_HOME/.npm" -user root -print -quit 2>/dev/null)" ]; then
+    error "~/.npm has root-owned files; fix with:"
+    error "  sudo chown -R $NPM_USER:$(id -gn "$NPM_USER") \"$NPM_HOME/.npm\""
+    FAILED_STEPS+=("Updating NPM packages")
+else
+    step "Updating NPM packages (as $NPM_USER)" update_npm_globals
 fi
 
 if [ ${#FAILED_STEPS[@]} -gt 0 ]; then
