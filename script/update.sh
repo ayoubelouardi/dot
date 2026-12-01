@@ -70,25 +70,44 @@ NPM_HOME="$(getent passwd "$NPM_USER" | cut -d: -f6)"
 update_npm_globals() {
     sudo -u "$NPM_USER" -H bash -c '
         export NVM_DIR="$HOME/.nvm"
-        if [ -s "$NVM_DIR/nvm.sh" ]; then
-            . "$NVM_DIR/nvm.sh" >/dev/null 2>&1
-        fi
-        if ! command -v npm >/dev/null 2>&1; then
-            echo "npm not found for $USER" >&2
+        if ! [ -s "$NVM_DIR/nvm.sh" ]; then
+            echo "nvm not found at $NVM_DIR/nvm.sh for $USER" >&2
             exit 1
         fi
-        npm update -g
+        # Do not redirect here: nvm.sh adds the node bin dir to PATH, and
+        # swallowing it is what made this the only thing it ever did.
+        . "$NVM_DIR/nvm.sh"
+        # A non-login `bash -c` has no .nvmrc and the default alias may point
+        # at a version that is not installed, so select the newest installed one.
+        nvm use node >/dev/null 2>&1 || true
+        if ! command -v npm >/dev/null 2>&1; then
+            echo "npm not found for $USER (PATH=$PATH)" >&2
+            exit 1
+        fi
+        # Approve install scripts for this global update only. Keeping an
+        # allow-scripts entry in user npmrc leaks into project installs and
+        # triggers EALLOWSCRIPTS, so scope the approval to this command.
+        npm update -g --dangerously-allow-all-scripts
     '
 }
 
 if ! getent passwd "$NPM_USER" >/dev/null 2>&1; then
     log "NPM user '$NPM_USER' not found, skipping NPM update..."
-elif [ -n "$(find "$NPM_HOME/.npm" -user root -print -quit 2>/dev/null)" ]; then
-    error "~/.npm has root-owned files; fix with:"
-    error "  sudo chown -R $NPM_USER:$(id -gn "$NPM_USER") \"$NPM_HOME/.npm\""
-    FAILED_STEPS+=("Updating NPM packages")
 else
-    step "Updating NPM packages (as $NPM_USER)" update_npm_globals
+    ROOT_OWNED=""
+    for dir in "$NPM_HOME/.npm" "$NPM_HOME/.nvm"; do
+        if [ -n "$(find "$dir" -user root -print -quit 2>/dev/null)" ]; then
+            ROOT_OWNED="$dir"
+            break
+        fi
+    done
+    if [ -n "$ROOT_OWNED" ]; then
+        error "$ROOT_OWNED has root-owned files; fix with:"
+        error "  sudo chown -R $NPM_USER:$(id -gn "$NPM_USER") \"$NPM_HOME/.npm\" \"$NPM_HOME/.nvm\""
+        FAILED_STEPS+=("Updating NPM packages")
+    else
+        step "Updating NPM packages (as $NPM_USER)" update_npm_globals
+    fi
 fi
 
 if [ ${#FAILED_STEPS[@]} -gt 0 ]; then
