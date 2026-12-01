@@ -1,2 +1,11 @@
 vps.sh
 sway/intro.webm
+
+# local state / editor / Python artifacts
+*.swp
+*.swo
+*~
+.DS_Store
+__pycache__/
+*.py[cod]
+.freebuff/

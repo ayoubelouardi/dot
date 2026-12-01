@@ -48,7 +48,6 @@ alias cmatrix='cmatrix -C yellow'
 alias fastfetch='fastfetch --color yellow'
 alias icat="kitten icat"
 alias ram-info='inxi -mxxz'
-alias rm-exe='rm $(/usr/bin/find -mindepth 1 -type f -executable -print)'
 alias old-find='/usr/bin/find'
 alias find='fdfind'
 alias qr-wifi='sudo nmcli dev wifi show-password'
@@ -67,7 +66,7 @@ alias mlm='cd ~/Projects/websites/MLM_Software'
 
 
 # Git Aliases
-alias gs='git status '		# Show current status
+alias gs='git status'		# Show current status
 alias gss='git status -s'	# Show current status short
 alias ga='git add'		# Stage changes
 alias gaa='git add -A'		# Stage all (including deletions)
@@ -83,7 +82,18 @@ alias gb='git branch'		# List branches
 alias gcl='git clone'		# Clone a repository
 alias gst='git stash'		# Stash current changes
 alias gsp='git stash pop'	# Apply and remove latest stash
-alias git-finish='ga . && gc'  # add everything and commit
+
+# add everything and commit with a message: git-finish "my message"
+# Drop the old broken alias if it is still in this shell (otherwise bash
+# expands it inside the function definition when this file is re-sourced).
+unalias git-finish 2>/dev/null || true
+git-finish() {
+    if (( $# == 0 )); then
+        printf 'Usage: git-finish <commit message>\n' >&2
+        return 1
+    fi
+    git add -A && git commit -m "$*"
+}
 
 # config
 alias dot-files='cd ~/.config/dot/'

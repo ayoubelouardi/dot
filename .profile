@@ -27,24 +27,20 @@ if [ -d "$HOME/.local/bin" ] ; then
 fi
 
 # .bash_profile
-. "$HOME/.cargo/env"
+[ -r "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
 # >>> juliaup initialize >>>
 
 # !! Contents within this block are managed by juliaup !!
 
 case ":$PATH:" in
-    *:/home/ia/.juliaup/bin:*)
+    *":$HOME/.juliaup/bin:"*)
         ;;
 
     *)
-        export PATH=/home/ia/.juliaup/bin${PATH:+:${PATH}}
+        export PATH="$HOME/.juliaup/bin${PATH:+:${PATH}}"
         ;;
 esac
 
 # <<< juliaup initialize <<<
 export WLR_BACKEND=x11
-
-
-# Added by Antigravity CLI installer
-export PATH="/home/ia/.local/bin:$PATH"

@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-SEP="|"
-ICON_SEP=""
-WEATHER_CACHE_TTL=3600  # seconds (1h)
-MAX_SSID_LEN=14
+SEP=" | "
+MAX_SSID_LEN=12
 is_num() { [[ "$1" =~ ^[0-9]+$ ]]; }
 has_cmd() { command -v "$1" &>/dev/null; }
 
@@ -12,10 +10,10 @@ main() {
 has_internet=false
 ip route show default &>/dev/null && has_internet=true
 
-# date
-date_str="$(date "+%H:%M %a %d/%m")"
+# clock
+clock="<span foreground='#888888'>$(date +%H:%M)</span>"
 
-# battery info
+# battery
 battery_sum=0
 battery_count=0
 any_charging=false
@@ -31,41 +29,32 @@ if has_cmd upower; then
       percent="$(awk -F': *' '/percentage/ {gsub(/%/,"",$2); print $2}' <<<"$info" | head -n1)"
       state="$(awk -F': *' '/state/ {print $2}' <<<"$info" | head -n1)"
 
-      if [[ -n "${percent}" ]]; then
+      if [[ -n "$percent" ]]; then
         battery_sum=$((battery_sum + percent))
         battery_count=$((battery_count + 1))
         (( percent <= 15 )) && any_low=true
       fi
-
       [[ "$state" == "charging" ]] && any_charging=true
     done <<< "$battery_devices"
   fi
 fi
 
+battery_part=""
 if (( battery_count > 0 )); then
-  avg_percent=$((battery_sum / battery_count))
-  battery_str="${avg_percent}%"
-else
-  battery_str="N/A"
+  battery_val="$((battery_sum / battery_count))%"
+  if $any_low; then
+    battery_val="<span foreground='#ff5555'>${battery_val}</span>"
+  elif $any_charging; then
+    battery_val="<span foreground='#50fa7b'>${battery_val}</span> ⚡"
+  fi
+  battery_part="B ${battery_val}"
 fi
 
-# battery icon
-if [[ "${battery_str}" == "N/A" ]]; then
-  battery_icon=""
-elif [[ "$any_low" == "true" ]]; then
-  battery_icon="<span foreground='#ff5555'>${battery_str}</span>"
-elif [[ "$any_charging" == "true" ]]; then
-  battery_icon="<span foreground='#50fa7b'>${battery_str}</span> ⚡"
-else
-  battery_icon="${battery_str}"
-fi
-
-# cpu
+# cpu: load %, temp, frequency, fan
 cores="$(nproc)"
 load="$(uptime | awk -F'load average:' '{print $2}' | awk '{print $1}' | tr -d ',')"
 cpu_usage="$(awk -v l="$load" -v c="$cores" 'BEGIN{ if(c>0) printf "%.0f%%", (l/c)*100; else print "N/A" }')"
 
-# cpu temp
 cpu_temp="N/A"
 cpu_zone="$(grep -lE '^x86_pkg_temp$' /sys/class/thermal/thermal_zone*/type 2>/dev/null | head -n1 || true)"
 if [[ -z "$cpu_zone" ]]; then
@@ -74,46 +63,39 @@ if [[ -z "$cpu_zone" ]]; then
 else
   cpu_dir="$(dirname "$cpu_zone")"
 fi
-
 if [[ -r "$cpu_dir/temp" ]]; then
-  cpu_temp="$(awk '{printf "%.0f°C", $1/1000}' "$cpu_dir/temp")"
+  cpu_temp="$(awk '{printf "%.0f°", $1/1000}' "$cpu_dir/temp")"
 fi
 
-# fan rpm
+cpu_freq=""
+freq_file="/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"
+[[ -r "$freq_file" ]] && cpu_freq="$(awk '{printf "%.1fG", $1/1000000}' "$freq_file")"
+
 fan_rpm=""
 fan_file="/proc/acpi/ibm/fan"
 if [[ -r "$fan_file" ]]; then
   fan_rpm="$(awk '/^speed:/ {print $2}' "$fan_file")"
-  if [[ -n "$fan_rpm" ]]; then
-    fan_rpm="🌀 ${fan_rpm}"
-  fi
+  [[ -n "$fan_rpm" ]] && fan_rpm=" 🌀${fan_rpm}"
 fi
 
-# cpu frequency
-cpu_freq=""
-freq_file="/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"
-if [[ -r "$freq_file" ]]; then
-  cpu_freq="$(awk '{printf "%.1fGHz", $1/1000000}' "$freq_file")"
-fi
+cpu_part="C ${cpu_usage} ${cpu_temp} ${cpu_freq}${fan_rpm}"
 
-# memory
+# memory / disk (drop the "i" from GiB to save width)
 mem_used="$(free -h | awk '/Mem:/ {print $3 "/" $2}')"
-
-# storage
+mem_used="${mem_used//Gi/G}"
 storage_used="$(df -h / | awk 'NR==2 {print $3 "/" $2}')"
 
-# network
+# network + throughput
 net_str="❌"
 if has_cmd nmcli; then
   ssid="$(nmcli -t -f active,ssid dev wifi 2>/dev/null | awk -F: '$1=="yes"{print $2; exit}')"
   if [[ -n "${ssid}" ]]; then
-    net_str="📶 ${ssid:0:1}"
+    net_str="${ssid:0:MAX_SSID_LEN}"
   elif nmcli -t -f TYPE,STATE dev status 2>/dev/null | grep -q '^ethernet:connected$'; then
-    net_str="🌐 Ethernet"
+    net_str="eth"
   fi
 fi
 
-# network speed
 net_speed_str=""
 net_iface="$(ip -o route get 1 2>/dev/null | awk '{print $5; exit}')"
 if [[ -n "$net_iface" ]]; then
@@ -134,7 +116,7 @@ if [[ -n "$net_iface" ]]; then
           read rx_fmt tx_fmt <<< $(awk -v r="$rx_bps" -v t="$tx_bps" '
             function f(b) { if(b>1073741824) return sprintf("%.1fG", b/1073741824); else if(b>1048576) return sprintf("%.1fM", b/1048576); else if(b>1024) return sprintf("%.0fK", b/1024); else return sprintf("%dB", b) }
             BEGIN { print f(r), f(t) }') || true
-          net_speed_str="$(printf "↓%4s ↑%4s" "$rx_fmt" "$tx_fmt")"
+          net_speed_str="$(printf "↓%s ↑%s" "$rx_fmt" "$tx_fmt")"
         fi
       fi
     fi
@@ -142,46 +124,45 @@ if [[ -n "$net_iface" ]]; then
   fi
 fi
 
+net_part="N ${net_str}"
+[[ -n "$net_speed_str" ]] && net_part+=" ${net_speed_str}"
+
 # bluetooth
-bt_str=""
+bt_part=""
 if has_cmd bluetoothctl; then
   if bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
     bt_dev="$(bluetoothctl devices Connected 2>/dev/null | head -n1 | sed -E 's/^Device [0-9A-Fa-f:]+ //')"
     if [[ -n "$bt_dev" ]]; then
-      (( ${#bt_dev} > 14 )) && bt_dev="${bt_dev:0:13}…"
-      bt_str="<span foreground='#50fa7b'>🎧 ${bt_dev}</span>"
+      (( ${#bt_dev} > 12 )) && bt_dev="${bt_dev:0:11}…"
+      bt_part="<span foreground='#50fa7b'>BT ${bt_dev}</span>"
     else
-      bt_str="<span foreground='#888888'>🔵 on</span>"
+      bt_part="<span foreground='#888888'>BT on</span>"
     fi
   else
-    bt_str="<span foreground='#ff5555'>📴 off</span>"
+    bt_part="<span foreground='#ff5555'>BT off</span>"
   fi
 fi
 
-# power consumption
+# power draw
 power_str=""
 
-# Try RAPL data (from rapl-power systemd service)
 if [[ -r /tmp/sway-power ]]; then
   read ts rest < /tmp/sway-power || true
   now=$(date +%s)
   if is_num "$ts" && (( now - ts < 10 )); then
     for kv in $rest; do
       case "$kv" in
-        psys=*) power_str="🔌 ${kv#psys=}W"; break ;;
+        psys=*) power_str="${kv#psys=}W"; break ;;
       esac
     done
-    if [[ -z "$power_str" ]]; then
-      for kv in $rest; do
-        case "$kv" in
-          package=*) power_str="💻 ${kv#package=}W"; break ;;
-        esac
-      done
-    fi
+    [[ -z "$power_str" ]] && for kv in $rest; do
+      case "$kv" in
+        package=*) power_str="${kv#package=}W"; break ;;
+      esac
+    done
   fi
 fi
 
-# Fallback: upower battery discharge rate
 if [[ -z "$power_str" && -n "$battery_devices" ]] && has_cmd upower; then
   total_rate=0
   any_discharging=false
@@ -194,53 +175,47 @@ if [[ -z "$power_str" && -n "$battery_devices" ]] && has_cmd upower; then
       any_discharging=true
     fi
   done <<< "$battery_devices"
-  if [[ "$any_discharging" == "true" ]]; then
-    power_str="🔋 ${total_rate}W"
-  fi
+  $any_discharging && power_str="${total_rate}W"
 fi
 
-# Fallback: CPU load estimation (i5-6300U TDP = 15W)
 if [[ -z "$power_str" ]]; then
-  tdp=15
   load_pct=$(awk -v l="$load" -v c="$cores" 'BEGIN{ if(c>0) printf "%.2f", (l/c)*100; else print 0 }')
-  est=$(awk -v l="$load_pct" -v t="$tdp" 'BEGIN{ printf "%.1f", (l/100) * t }')
-  if (( $(awk -v e="$est" 'BEGIN{ print (e > 0) }') )); then
-    power_str="⚡ ${est}W"
-  fi
+  est=$(awk -v l="$load_pct" -v t=15 'BEGIN{ printf "%.1f", (l/100) * t }')
+  [[ "$est" != "0.0" ]] && power_str="${est}W"
 fi
 
-# weather (cached, re-fetch every 1h)
-weather_str=""
-weather_cache="/tmp/sway-weather"
+[[ -n "$power_str" ]] && power_str="P ${power_str}"
 
-if has_cmd curl && $has_internet; then
-  should_fetch=false
-  if [[ -r "$weather_cache" ]]; then
-    cached="$(< "$weather_cache")"
-    age=$(( $(date +%s) - $(stat -c %Y "$weather_cache" 2>/dev/null || echo 0) ))
-    if [[ $age -gt $WEATHER_CACHE_TTL || -z "$cached" || "$cached" == *DOCTYPE* || "$cached" == *html* ]]; then
-      should_fetch=true
-    fi
-  else
-    should_fetch=true
-  fi
-
-  if $should_fetch; then
-    curl -sLm 3 "wttr.in/?format=%c+%t" 2>/dev/null | tr -d '[:space:]' > "$weather_cache" || true
-  fi
-
-  weather_str="$(< "$weather_cache")"
-fi
-
-# salah times (next prayer countdown)
+# next prayer countdown
 salah_str=""
 if $has_internet; then
   salah_str="$("$(dirname "$0")/bin/salah" 2>/dev/null || true)"
 fi
-[[ -n "$salah_str" ]] && salah_str="${salah_str}${SEP}"
 
-echo "💻 ${cpu_usage} ${cpu_temp} ${cpu_freq} ${fan_rpm}${SEP}🧠 ${mem_used}${SEP}💾 ${storage_used}${SEP}${battery_icon}${SEP}${net_str} ${net_speed_str}${SEP}${bt_str}${SEP}${power_str}${SEP}${weather_str}${SEP}${salah_str}<span foreground='#888888'>${date_str}</span>"
+# join only non-empty segments
+parts=(
+  "$cpu_part"
+  "M ${mem_used}"
+  "D ${storage_used}"
+  "$battery_part"
+  "$net_part"
+  "$bt_part"
+  "$power_str"
+  "$salah_str"
+  "$clock"
+)
+
+status=""
+for part in "${parts[@]}"; do
+  [[ -z "$part" ]] && continue
+  if [[ -z "$status" ]]; then
+    status="$part"
+  else
+    status+="${SEP}${part}"
+  fi
+done
+
+printf '%s\n' "$status"
 }
 
 main || true
-

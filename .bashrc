@@ -103,16 +103,22 @@ set -o vi
 # add sbin to the PATH
 export PATH=$PATH:/sbin:/usr/sbin
 
+# Prepend a directory to PATH only once (no duplicate .local/bin entries).
+path_prepend() {
+    case ":$PATH:" in
+        *":$1:"*) return ;;
+    esac
+    PATH="$1:$PATH"
+}
 
-# set PATH so it includes user's private bin if it exists
-if [ -d "$HOME/.local/bin" ] ; then
-    PATH="$HOME/bin:$PATH"
-    PATH="$HOME/.local/bin:$PATH"
-fi
+for _bindir in "$HOME/.local/bin" "$HOME/bin"; do
+    [ -d "$_bindir" ] && path_prepend "$_bindir"
+done
+unset _bindir
 
 
 # NVM
-. "$HOME/.config/dot/script/nvm.sh"
+[ -r "$HOME/.config/dot/script/nvm.sh" ] && . "$HOME/.config/dot/script/nvm.sh"
 
 # Go (conditionally add if installed in standard location)
 [ -d "/usr/local/go/bin" ] && export PATH="$PATH:/usr/local/go/bin"
@@ -132,52 +138,42 @@ fi
 # see: https://github.com/swaywm/sway/wiki#gtk-applications-take-20-seconds-to-start
 export GTK_USE_PORTAL=0
 
-# opencode
-export PATH=/home/ia/.opencode/bin:$PATH
+# opencode (legacy install location)
+[ -d "$HOME/.opencode/bin" ] && path_prepend "$HOME/.opencode/bin"
 
-# ollama completion
-if [ -f ~/.config/ollama/completions.bash ]; then
-    source ~/.config/ollama/completions.bash
-fi
+# completions shipped in the dotfiles repo (ollama, zellij, opencode, ...)
+source_local_completions() {
+    local f tool
+    while IFS= read -r -d '' f; do
+        tool="$(basename "$(dirname "$f")")"
+        # These generate completions by executing the tool; skip if absent.
+        case "$tool" in
+            opencode|exercism) command -v "$tool" >/dev/null 2>&1 || continue ;;
+        esac
+        source "$f"
+    done < <(find "$HOME/.config/dot" -name 'completions.bash' -type f -print0 2>/dev/null)
+}
+source_local_completions
 
-# zeroclaw completion
-if [ -f ~/.zeroclaw/completions.bash ]; then
-    source ~/.zeroclaw/completions.bash
-fi
+# zeroclaw completion (not part of this repo)
+[ -r "$HOME/.zeroclaw/completions.bash" ] && source "$HOME/.zeroclaw/completions.bash"
 
-# zellij completion
-if [ -f ~/.config/zellij/completions.bash ]; then
-    source ~/.config/zellij/completions.bash
-fi
-
-. "$HOME/.cargo/env"
+[ -r "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
 # >>> juliaup initialize >>>
 
 # !! Contents within this block are managed by juliaup !!
 
 case ":$PATH:" in
-    *:/home/ia/.juliaup/bin:*)
+    *":$HOME/.juliaup/bin:"*)
         ;;
 
     *)
-        export PATH=/home/ia/.juliaup/bin${PATH:+:${PATH}}
+        export PATH="$HOME/.juliaup/bin${PATH:+:${PATH}}"
         ;;
 esac
 
 # <<< juliaup initialize <<<
 
-source_local_completions() {
-    while IFS= read -r -d '' f; do
-        source "$f"
-    done < <(find ~/.config/dot -name 'completions.bash' -type f -print0)
-}
-
-# Qwen Code PATH block begin
-export PATH='/home/ia/.local/bin':$PATH
-# Qwen Code PATH block end
-. "/home/ia/.acme.sh/acme.sh.env"
-
-
-# Added by Antigravity CLI installer
-export PATH="/home/ia/.local/bin:$PATH"
+# acme.sh environment (optional tool)
+[ -r "$HOME/.acme.sh/acme.sh.env" ] && . "$HOME/.acme.sh/acme.sh.env"

@@ -4,7 +4,7 @@ set -e  # Exit on error
 # Base directory of the dotfiles repo (parent of script/)
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# insatll base
+# install base
 sudo apt update -y
 sudo apt install curl git vim -y
 
@@ -56,12 +56,19 @@ DIRECTORIES=(
 
 echo "Installing dotfiles from $DOTFILES_DIR into $HOME..."
 
+backup() {
+  # Keep a copy instead of silently destroying existing user config.
+  local target="$1" stamp
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  mv "$target" "${target}.bak.${stamp}"
+  echo "Backed up $target → ${target}.bak.${stamp}"
+}
+
 link_file() {
   local src="$DOTFILES_DIR/$1"
   local dest="$HOME/$1"
   if [ -e "$dest" ] || [ -L "$dest" ]; then
-    echo "Removing existing file or symlink: $dest"
-    rm -rf "$dest"
+    backup "$dest"
   fi
   echo "Linking $src → $dest"
   ln -s "$src" "$dest"
@@ -71,8 +78,7 @@ link_dir_config() {
   local src="$DOTFILES_DIR/$1"
   local dest="$HOME/.config/$1"
   if [ -e "$dest" ] || [ -L "$dest" ]; then
-    echo "Removing existing directory or symlink: $dest"
-    rm -rf "$dest"
+    backup "$dest"
   fi
   echo "Linking $src → $dest"
   ln -s "$src" "$dest"
