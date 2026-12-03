@@ -36,8 +36,8 @@ running it.
 and prints one compact Pango-markup line with short prefixes: `C` CPU
 (load/temp/freq/fan), `M` memory, `D` disk, `B` battery (red when low, green
 with ⚡ when charging), `N` network + throughput, `BT` Bluetooth, `P` power draw,
-the next prayer countdown, and the date + clock. Empty modules are skipped and weather
-is intentionally not included. `sway/config` enables `pango_markup` explicitly
+and the date + clock. Empty modules are skipped and weather is intentionally not
+included. `sway/config` enables `pango_markup` explicitly
 for the colored spans.
 
 ## Dependencies

@@ -9,9 +9,6 @@ is_num() { [[ "$1" =~ ^[0-9]+$ ]]; }
 has_cmd() { command -v "$1" &>/dev/null; }
 
 main() {
-has_internet=false
-ip route show default &>/dev/null && has_internet=true
-
 # clock
 clock="<span foreground='#888888'>$(date "+%a %d/%m %H:%M")</span>"
 
@@ -189,12 +186,6 @@ fi
 
 [[ -n "$power_str" ]] && power_str="P ${power_str}"
 
-# next prayer countdown
-salah_str=""
-if $has_internet; then
-  salah_str="$("$(dirname "$0")/bin/salah" 2>/dev/null || true)"
-fi
-
 # join only non-empty segments
 parts=(
   "$cpu_part"
@@ -204,7 +195,6 @@ parts=(
   "$net_part"
   "$bt_part"
   "$power_str"
-  "$salah_str"
   "$clock"
 )
 
