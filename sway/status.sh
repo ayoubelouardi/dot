@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-SEP=" | "
+# Muted box-drawing separator: matches swaybar's #444444 separator color and
+# stays one character wide while being easier to scan than a bare pipe.
+SEP="<span foreground='#444444'>│</span>"
 MAX_SSID_LEN=12
 is_num() { [[ "$1" =~ ^[0-9]+$ ]]; }
 has_cmd() { command -v "$1" &>/dev/null; }
@@ -11,7 +13,7 @@ has_internet=false
 ip route show default &>/dev/null && has_internet=true
 
 # clock
-clock="<span foreground='#888888'>$(date +%H:%M)</span>"
+clock="<span foreground='#888888'>$(date "+%a %d/%m %H:%M")</span>"
 
 # battery
 battery_sum=0
@@ -88,9 +90,10 @@ storage_used="$(df -h / | awk 'NR==2 {print $3 "/" $2}')"
 # network + throughput
 net_str="❌"
 if has_cmd nmcli; then
-  ssid="$(nmcli -t -f active,ssid dev wifi 2>/dev/null | awk -F: '$1=="yes"{print $2; exit}')"
+  ssid="$(nmcli -t -f active,ssid dev wifi 2>/dev/null | awk -F: '$1=="yes"{sub(/[[:space:]]+$/, "", $2); print $2; exit}')"
   if [[ -n "${ssid}" ]]; then
     net_str="${ssid:0:MAX_SSID_LEN}"
+    net_str="${net_str%"${net_str##*[![:space:]]}"}"
   elif nmcli -t -f TYPE,STATE dev status 2>/dev/null | grep -q '^ethernet:connected$'; then
     net_str="eth"
   fi
