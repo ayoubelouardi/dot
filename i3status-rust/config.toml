@@ -1,0 +1,91 @@
+# Compact sway status, matching the repo's gold/red theme.
+# Blocks are async/event-driven: each one refreshes on its own interval.
+
+icons_format = "{icon}"
+
+[theme]
+theme = "plain"
+[theme.overrides]
+idle_bg = "#0b0b0f"
+idle_fg = "#f5b642"
+info_bg = "#0b0b0f"
+info_fg = "#f5b642"
+good_bg = "#0b0b0f"
+good_fg = "#50fa7b"
+warning_bg = "#0b0b0f"
+warning_fg = "#f5b642"
+critical_bg = "#0b0b0f"
+critical_fg = "#ff5555"
+separator = "|"
+separator_bg = "#0b0b0f"
+separator_fg = "#444444"
+
+[icons]
+icons = "none"
+
+[[block]]
+block = "cpu"
+interval = 2
+format = "C {$utilization.eng(w:2)|} {$frequency.eng(p:G, w:3)|}"
+
+[[block]]
+block = "temperature"
+interval = 5
+chip = "thinkpad-isa-*"
+format = "T {$max.eng(w:2, hide_unit:true)|}°"
+
+[[block]]
+block = "memory"
+interval = 5
+format = "M $mem_used.eng(p:Gi, hide_unit:true)/$mem_total.eng(p:Gi, hide_unit:true)"
+
+[[block]]
+block = "disk_space"
+path = "/"
+interval = 20
+format = "D $used.eng(p:Gi, hide_unit:true)/$total.eng(p:Gi, hide_unit:true)"
+warning = 20.0
+alert = 10.0
+
+[[block]]
+block = "battery"
+driver = "upower"
+device = "DisplayDevice"
+format = "B $percentage"
+charging_format = "B $percentage ⚡"
+missing_format = ""
+critical = 15
+warning = 30
+
+[[block]]
+block = "net"
+interval = 2
+format = "N {$ssid.str(max_w:12)|$device}↓$speed_down.eng(p:K, hide_unit:true) ↑$speed_up.eng(p:K, hide_unit:true)"
+inactive_format = "N×"
+missing_format = ""
+
+[[block]]
+block = "custom"
+command = "~/.config/i3status-rust/bin/fan.sh"
+interval = 10
+hide_when_empty = true
+format = "🌀$text"
+
+[[block]]
+block = "custom"
+command = "~/.config/i3status-rust/bin/power.sh"
+interval = 10
+hide_when_empty = true
+format = "P $text"
+
+[[block]]
+block = "custom"
+command = "~/.config/i3status-rust/bin/bluetooth.sh"
+interval = 10
+hide_when_empty = true
+format = "$text"
+
+[[block]]
+block = "time"
+interval = 1
+format = "$timestamp.datetime(f:'%a %d/%m %R')"

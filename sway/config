@@ -260,13 +260,9 @@ bindsym $mod+Escape exec swaylock -f -c 000000
 bar {
     position bottom
 
-    # When the status_command prints a new line to stdout, swaybar updates.
-    # The default just shows the current date and time.
-    status_command while ~/.config/sway/status.sh; do sleep 1; done
-
-    # <span> markup in status.sh requires pango_markup (otherwise it is implicit
-    # from the "pango:" font prefix, but being explicit avoids surprises).
-    pango_markup enabled
+    # i3status-rs streams the i3bar JSON protocol; each block updates on its
+    # own schedule instead of respawning a shell script every second.
+    status_command ~/.cargo/bin/i3status-rs ~/.config/i3status-rust/config.toml
     font pango:DejaVu Sans Mono 10
 
     colors {

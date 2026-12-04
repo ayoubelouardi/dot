@@ -52,6 +52,7 @@ DIRECTORIES=(
     "htop"
     "fastfetch"
     "swaync"
+    "i3status-rust"
 )
 
 echo "Installing dotfiles from $DOTFILES_DIR into $HOME..."
