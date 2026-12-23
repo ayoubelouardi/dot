@@ -10,3 +10,13 @@ keybind = ctrl+alt+r=text:hex dictation start\r
 keybind = ctrl+alt+t=text:hex dictation stop --print\r
 keybind = ctrl+alt+p=text:hex paste-last\r
 
+# Vim-style split navigation with Ctrl+Alt+HJKL instead of Ctrl+Alt+arrows.
+keybind = ctrl+alt+h=goto_split:left
+keybind = ctrl+alt+j=goto_split:down
+keybind = ctrl+alt+k=goto_split:up
+keybind = ctrl+alt+l=goto_split:right
+keybind = ctrl+alt+arrow_left=unbind
+keybind = ctrl+alt+arrow_down=unbind
+keybind = ctrl+alt+arrow_up=unbind
+keybind = ctrl+alt+arrow_right=unbind
+

@@ -15,7 +15,8 @@ immediately on the running setup.
 | `script/install.sh` | link all dotfiles into `$HOME` (backs up anything it replaces) |
 | `script/install-single.sh <app>` | link one config directory only |
 | `script/update.sh` | apt/snap/npm system update (run via `yupdate`) |
-| `script/fanctrl.sh` | ThinkPad fan level control (CLI + zenity GUI) |
+| `script/fanctrl.sh` | CLI fan level control via thinkfan config + SIGHUP reload (`curve` restores the temperature curve) |
+| `script/thinkfan.conf` | temperature → fan level curve for `/etc/thinkfan.conf` |
 | `script/bootstrap-bare-metal.sh` | minimal aliases/prompt for a fresh machine |
 | `script/fonts.sh <dir>` | install `.ttf` fonts into `~/.fonts` |
 
