@@ -151,7 +151,7 @@ source_local_completions() {
             opencode|exercism) command -v "$tool" >/dev/null 2>&1 || continue ;;
         esac
         source "$f"
-    done < <(find "$HOME/.config/dot" -name 'completions.bash' -type f -print0 2>/dev/null)
+    done < <(command find "$HOME/.config/dot" -name 'completions.bash' -type f -print0 2>/dev/null)
 }
 source_local_completions
 

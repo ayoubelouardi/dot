@@ -1,1 +1,1 @@
-source <(opencode completion)
+source <(opencode --completions bash)
